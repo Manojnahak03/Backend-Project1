@@ -1,89 +1,101 @@
-import mongoose, {Schema} from "mongoose";
-import jsonwebtoken from "jsonwebtoken";
-import bcrypt from "bcrypt"
+import mongoose, { Schema } from "mongoose";
+import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
 
-const userSchema = new Schema({
-    username :{
-        type:String,
-        require:true,
-        unique:true,
-        lowercase:true,
-        trim:true,
-        index:true
+const userSchema = new Schema(
+  {
+    username: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+      index: true,
     },
-    email :{
-        type:String,
-        require:true,
-        unique:true,
-        lowercase:true,
-        trim:true,
+
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
     },
-    fullname :{
-        type:String,
-        require:true,
-        trim:true,
-        index:true
+
+    fullname: {
+      type: String,
+      required: true,
+      trim: true,
+      index: true,
     },
-    avatar :{
-        type:String,
-        require:true,
+
+    avatar: {
+      type: String,
+      required: true,
     },
-    coverImage :{
-        type:String,
+
+    coverImage: {
+      type: String,
     },
-    watchHistory:[
-        {
-            type:Schema.Types.ObjectId,
-            ref:"Video"
-        }
+
+    watchHistory: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Video",
+      },
     ],
-    password:{
-        type:String,
-        require:[true,"Password is Required !!"]
-    },
-    refreshToken:{
-        type:String
-    }
-},
-{
-    timestamps:true
-})
 
-userSchema.pre("save",async function(next){
-    if(!this.isModified("password")) return next();
-    this.password = await bcrypt.hash(this.password,10)
-    next();
+    password: {
+      type: String,
+      required: [true, "Password is Required !!"],
+    },
+
+    refreshToken: {
+      type: String,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Hash password before saving
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+
+  this.password = await bcrypt.hash(this.password, 10);
 });
 
+// Compare password
 userSchema.methods.isPasswordCorrect = async function (password) {
-    return await bcrypt.compare(password,this.password)
-}
+  return await bcrypt.compare(password, this.password);
+};
 
-userSchema.methods.generateACCESSTOKEN = function(){
-    jwt.sign({
-        id:this.id,
-        email:this.email,
-        username:this.username
+// Generate Access Token
+userSchema.methods.generateAccessToken = function () {
+  return jwt.sign(
+    {
+      id: this._id,
+      email: this.email,
+      username: this.username,
     },
-        process.env.ACCESS_TOKEN,
-        {
-            expiryIN:process.env.ACCESS_TOKEN_EXPIRY
-        }
-)
-}
+    process.env.ACCESS_TOKEN,
+    {
+      expiresIn: process.env.ACCESS_TOKEN_EXPIRY,
+    }
+  );
+};
 
-userSchema.methods.generateREFRESHTOKEN = function(){
-    jwt.sign({
-        id:this.id,
-        email:this.email,
-        username:this.username
+// Generate Refresh Token
+userSchema.methods.generateRefreshToken = function () {
+  return jwt.sign(
+    {
+      id: this._id,
     },
-        process.env.ACCESS_TOKEN,
-        {
-            expiryIN:process.env.ACCESS_TOKEN_EXPIRY
-        }
-)
-}
+    process.env.REFRESH_TOKEN,
+    {
+      expiresIn: process.env.REFRESH_TOKEN_EXPIRY,
+    }
+  );
+};
 
-
-export const User = mongoose.model("User",userSchema)
+export const User = mongoose.model("User", userSchema);
